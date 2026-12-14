@@ -16,7 +16,7 @@ export function defaultState() {
   return {
     version: SAVE_VERSION,
     zen: 50,
-    inventory: { rice: 3, feed: 2 },
+    inventory: { rice: 3, feed: 2, seeds: { chrysanthemum: 2, lotus: 1 } },
     plots: defaultPlots(),
     fish: defaultFish(),
     poems: { unlocked: [], quizDone: [] },

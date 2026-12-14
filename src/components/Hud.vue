@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { state } from '../game/store.js'
 import { now, daypart, DAYPART_LABEL, shichen, dateLabel } from '../game/time.js'
 
-defineEmits(['toggle-mute'])
+defineEmits(['toggle-mute', 'open-shop'])
 
 const dp = computed(() => daypart(now.value))
 </script>
@@ -16,6 +16,7 @@ const dp = computed(() => daypart(now.value))
     <button class="chip soft btn" @click="$emit('toggle-mute')">
       {{ state.settings.muted ? '静' : '音' }}
     </button>
+    <button class="chip soft btn" @click="$emit('open-shop')">铺</button>
   </div>
 </template>
 
