@@ -1,21 +1,24 @@
 <script setup>
-// 禅意生活 · 禅房场景：坐禅呼吸动画 + 研读诗集入口
+// 禅意生活 · 禅房场景：选香坐禅（1/3/5 分钟）+ 研读诗集入口
 import { computed, ref, onUnmounted } from 'vue'
 import SceneFrame from '../components/SceneFrame.vue'
-import PoemPanel from '../components/PoemPanel.vue'
+import PoetryBook from '../components/PoetryBook.vue'
+import BreathCircle from '../components/BreathCircle.vue'
+import IncenseStick from '../components/IncenseStick.vue'
 import { state } from '../game/store.js'
 import { POEMS } from '../game/data/poems.js'
 import {
   meditating,
   medSeconds,
+  incenseMinutes,
   incenseDone,
+  lastReward,
   startMeditation,
   stopMeditation,
   study,
   nextPoem,
   STUDY_COST,
-  INCENSE_SECONDS,
-  INCENSE_BONUS
+  INCENSE_CHOICES
 } from '../game/systems/zen.js'
 
 defineEmits(['back'])
@@ -24,17 +27,30 @@ const art = import.meta.env.BASE_URL + 'art/zenroom.png'
 const poemsOpen = ref(false)
 const studyMsg = ref('')
 
-const breathIn = computed(() => medSeconds.value % 8 < 4)
-// 香枝剩余秒数与倒计时
-const incenseLeft = computed(() => Math.max(0, INCENSE_SECONDS - medSeconds.value))
-const stickH = computed(() => 4 + Math.round((incenseLeft.value / INCENSE_SECONDS) * 56))
+const totalSeconds = computed(() => incenseMinutes.value * 60)
+const incenseLeft = computed(() => Math.max(0, totalSeconds.value - medSeconds.value))
+// 呼吸节律：4s 吸 - 2s 停 - 6s 呼
+const phase = computed(() => {
+  if (!meditating.value) return '静'
+  const t = medSeconds.value % 12
+  return t < 4 ? '吸' : t < 6 ? '停' : '呼'
+})
 const mmss = computed(() => {
   const m = Math.floor(incenseLeft.value / 60)
   const s = incenseLeft.value % 60
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 })
+const rewardMsg = computed(() => {
+  if (!lastReward.value) return ''
+  const r = lastReward.value
+  return `香尽圆满 · 禅意 +${r.zen}${r.poem ? ' · 得《' + r.poem.title + '》' : ' · 诗集已圆满'}`
+})
 const unlockedCount = computed(() => state.poems.unlocked.length)
 const upcoming = computed(() => nextPoem())
+
+function pickMinutes(m) {
+  if (!meditating.value) incenseMinutes.value = m
+}
 
 function doStudy() {
   const p = study()
@@ -49,27 +65,30 @@ onUnmounted(stopMeditation)
     <div class="room">
       <div class="card sit">
         <p class="card-title">坐禅</p>
+        <div class="choices">
+          <button
+            v-for="m in INCENSE_CHOICES"
+            :key="m"
+            class="choice"
+            :class="{ on: incenseMinutes === m }"
+            :disabled="meditating"
+            @click="pickMinutes(m)"
+          >
+            {{ m }} 分钟
+          </button>
+        </div>
         <div class="sit-row">
-          <div class="incense" :class="{ lit: meditating }" :style="{ '--h': stickH + 'px' }">
-            <span v-if="meditating" class="smoke"></span>
-            <span v-if="meditating" class="ember"></span>
-            <span class="stick" :style="{ height: stickH + 'px' }"></span>
-            <span class="holder"></span>
-          </div>
-          <div class="breath-wrap">
-            <div class="breath" :class="{ on: meditating }"></div>
-            <span class="breath-label">
-              {{ meditating ? (breathIn ? '吸' : '呼') : '静' }}
-            </span>
-          </div>
+          <IncenseStick :lit="meditating" :remaining="incenseLeft" :total="totalSeconds" />
+          <BreathCircle :on="meditating" :phase="phase" />
         </div>
         <p class="timer">{{ mmss }}</p>
-        <button class="act" @click="meditating ? stopMeditation() : startMeditation()">
+        <button class="act" @click="meditating ? stopMeditation() : startMeditation(incenseMinutes)">
           {{ meditating ? '出定' : '入定' }}
         </button>
         <p class="hint">
-          {{ incenseDone ? `一炷香尽 · 圆满 +${INCENSE_BONUS} 禅意` : '一炷香五分钟 · 每分钟 +1 · 香尽 +' + INCENSE_BONUS }}
+          {{ rewardMsg || (meditating ? '吸四秒 · 停两秒 · 呼六秒' : '香尽得 分钟×10 禅意 · 并解锁下一首诗') }}
         </p>
+        <p v-if="incenseDone && !meditating" class="hint dim">中途出定无奖励，但记录实际时长</p>
       </div>
 
       <div class="card shelf">
@@ -83,7 +102,7 @@ onUnmounted(stopMeditation)
       </div>
     </div>
 
-    <PoemPanel :open="poemsOpen" @close="poemsOpen = false" />
+    <PoetryBook :open="poemsOpen" @close="poemsOpen = false" />
   </SceneFrame>
 </template>
 
@@ -102,7 +121,7 @@ onUnmounted(stopMeditation)
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   padding: 16px 20px;
-  width: 240px;
+  width: 260px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -115,120 +134,34 @@ onUnmounted(stopMeditation)
   font-size: 16px;
 }
 
+.choices {
+  display: flex;
+  gap: 6px;
+}
+
+.choice {
+  border: 1px solid var(--moss);
+  color: var(--moss-deep);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.choice.on {
+  background: var(--moss);
+  color: #fff;
+}
+
+.choice:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .sit-row {
   display: flex;
   align-items: flex-end;
   gap: 14px;
-}
-
-.incense {
-  position: relative;
-  width: 20px;
-  height: 96px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-}
-
-.incense .stick {
-  width: 3px;
-  background: linear-gradient(#8a5a3b, #6b4226);
-  border-radius: 2px;
-  transition: height 1s linear;
-}
-
-.incense .holder {
-  width: 16px;
-  height: 6px;
-  margin-top: -1px;
-  background: var(--moss-deep);
-  border-radius: 3px 3px 2px 2px;
-}
-
-.incense .ember {
-  position: absolute;
-  bottom: calc(6px + var(--h, 60px));
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: radial-gradient(#ffd9a0, #e06a2b);
-  box-shadow: 0 0 6px 2px rgba(224, 106, 43, 0.55);
-  animation: ember 2s ease-in-out infinite;
-}
-
-.incense .smoke {
-  position: absolute;
-  bottom: calc(12px + var(--h, 60px));
-  width: 2px;
-  height: 22px;
-  background: linear-gradient(rgba(120, 120, 110, 0), rgba(120, 120, 110, 0.45));
-  border-radius: 2px;
-  animation: smoke 3s ease-in-out infinite;
-}
-
-@keyframes ember {
-  0%,
-  100% {
-    opacity: 0.75;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-@keyframes smoke {
-  0% {
-    transform: translateY(0) scaleY(0.7);
-    opacity: 0;
-  }
-  40% {
-    opacity: 0.7;
-  }
-  100% {
-    transform: translateY(-14px) scaleY(1.15);
-    opacity: 0;
-  }
-}
-
-.breath-wrap {
-  position: relative;
-  width: 96px;
-  height: 96px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.breath {
-  position: absolute;
-  inset: 8px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #b8d0b2, var(--moss));
-  opacity: 0.55;
-  transform: scale(0.72);
-}
-
-.breath.on {
-  animation: breathe 8s ease-in-out infinite;
-}
-
-@keyframes breathe {
-  0%,
-  100% {
-    transform: scale(0.72);
-  }
-  50% {
-    transform: scale(1);
-  }
-}
-
-.breath-label {
-  position: relative;
-  color: #fff;
-  font-size: 20px;
-  letter-spacing: 2px;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
 .timer {
@@ -270,5 +203,11 @@ onUnmounted(stopMeditation)
   font-size: 12px;
   min-height: 16px;
   letter-spacing: 1px;
+  text-align: center;
+}
+
+.hint.dim {
+  opacity: 0.7;
+  font-size: 11px;
 }
 </style>

@@ -8,8 +8,7 @@ export const PLOT_COST = { 3: 50, 4: 100, 5: 150 }
 export const PLOT_NAMES = ['一', '二', '三', '四', '五', '六']
 
 export function stageMs(plot) {
-  const base = SEEDS[plot.plant.seed].stages[plot.plant.stage] * MIN
-  return plot.plant.watered ? base * 0.7 : base
+  return SEEDS[plot.plant.seed].stages[plot.plant.stage] * MIN
 }
 
 // 全局心跳与离线结算共用：按真实时间推进阶段
@@ -47,9 +46,15 @@ export function plant(plotId, seedId) {
   return true
 }
 
+// 浇水：每阶段一次，使该阶段剩余时间 -30%（前移 stageStart 实现）
 export function water(plotId) {
-  const p = state.plots[plotId] && state.plots[plotId].plant
+  const plot = state.plots[plotId]
+  const p = plot && plot.plant
   if (!p || p.stage >= 3 || p.watered) return false
+  const now = Date.now()
+  const dur = stageMs(plot)
+  const remain = Math.max(0, dur - (now - p.stageStart))
+  p.stageStart = now - (dur - remain * 0.7)
   p.watered = true
   touch()
   return true

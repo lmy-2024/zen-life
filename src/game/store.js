@@ -1,6 +1,8 @@
 // 禅意生活 · 全局状态：reactive 单例 + 自动存档 + 会话日志骨架
 import { reactive } from 'vue'
 import { readSave, writeSave, writeSaveSync } from '../platform/save.js'
+import { FISH_KINDS } from './data/fish.js'
+import { RECIPES } from './data/recipes.js'
 
 const SAVE_VERSION = 1
 
@@ -21,7 +23,7 @@ export function defaultState() {
     fish: defaultFish(),
     poems: { unlocked: [], quizDone: [] },
     recipes: ['chrysanthemum-tea', 'lotus-porridge'],
-    collections: { flowers: [], dishes: [], fish: ['red-white'] },
+    collections: { flowers: [], dishes: [], fish: [] },
     journal: [],
     lastSeen: Date.now(),
     settings: { muted: false },
@@ -85,11 +87,28 @@ export function checkpointSession() {
   touch()
 }
 
+// 旧存档兼容：已移除的鱼种/食谱 ID 映射或剔除，避免渲染时查表落空
+function migrate(saved) {
+  if (Array.isArray(saved.fish)) {
+    for (const f of saved.fish) if (!FISH_KINDS[f.kind]) f.kind = 'gold'
+  }
+  if (saved.collections) {
+    if (Array.isArray(saved.collections.fish)) {
+      saved.collections.fish = [...new Set(saved.collections.fish.map((k) => (FISH_KINDS[k] ? k : 'gold')))]
+    }
+    if (Array.isArray(saved.collections.dishes)) {
+      saved.collections.dishes = saved.collections.dishes.filter((id) => RECIPES[id])
+    }
+  }
+  if (Array.isArray(saved.recipes)) saved.recipes = saved.recipes.filter((id) => RECIPES[id])
+  return saved
+}
+
 export async function init() {
   const saved = await readSave()
   if (saved && saved.version === SAVE_VERSION) {
     const base = defaultState()
-    Object.assign(state, base, saved, {
+    Object.assign(state, base, migrate(saved), {
       settings: { ...base.settings, ...(saved.settings || {}) },
       session: null
     })

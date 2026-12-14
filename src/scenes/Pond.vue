@@ -4,7 +4,7 @@ import { computed, ref, onUnmounted } from 'vue'
 import SceneFrame from '../components/SceneFrame.vue'
 import KoiFish from '../components/KoiFish.vue'
 import { state } from '../game/store.js'
-import { FISH_KINDS, FISH_STAGES } from '../game/data/fish.js'
+import { FISH_KINDS, FISH_STAGES, GROWTH_MAX } from '../game/data/fish.js'
 import { feed, buyFish, stageOf, MAX_FISH } from '../game/systems/fish.js'
 
 defineEmits(['back'])
@@ -66,13 +66,13 @@ onUnmounted(() => splashTimers.forEach(clearTimeout))
             <i class="fill satiety" :style="{ width: f.satiety + '%' }"></i>
           </span>
           <span class="num">{{ f.satiety }}</span>
-          <span class="bar" :title="'成长 ' + f.growth">
-            <i class="fill growth" :style="{ width: f.growth + '%' }"></i>
+          <span class="bar" :title="'成长 ' + f.growth + '/' + GROWTH_MAX">
+            <i class="fill growth" :style="{ width: (f.growth / GROWTH_MAX) * 100 + '%' }"></i>
           </span>
           <span class="num">{{ f.growth }}</span>
           <button class="act" :disabled="feedCount < 1" @click="doFeed(f, i)">喂食</button>
         </div>
-        <p class="hint">上条饱食 · 下条成长；饱食足则随时间长大，壮鱼入图鉴</p>
+        <p class="hint">喂食 +30 饱食 +10 成长；饱食 >30 每小时 +1，成鱼入图鉴</p>
       </div>
 
       <div class="card">

@@ -1,4 +1,4 @@
-// 禅意生活 · 禅房系统：坐禅计时 / 研读解锁诗集 / 填句轻问答
+// 禅意生活 · 禅房系统：选香坐禅 / 研读解锁诗集 / 填句轻问答
 import { ref } from 'vue'
 import { state, touch } from '../store.js'
 import { gain, spend } from './economy.js'
@@ -6,41 +6,59 @@ import { POEMS } from '../data/poems.js'
 
 export const STUDY_COST = 20
 export const QUIZ_REWARD = 15
-// 一炷香五分钟；香尽圆满额外奖励
-export const INCENSE_SECONDS = 300
-export const INCENSE_BONUS = 5
+// 香时长可选 1/3/5 分钟；完成奖励 分钟数×10 禅意并解锁下一首未解锁诗
+export const INCENSE_CHOICES = [1, 3, 5]
+export const ZEN_PER_MINUTE = 10
 
 export const meditating = ref(false)
 export const medSeconds = ref(0)
+export const incenseMinutes = ref(3)
 export const incenseDone = ref(false)
+export const lastReward = ref(null)
 let timer = null
 
-// 坐禅：每满 1 分钟 +1 禅意；一炷香尽则圆满出定，额外 +INCENSE_BONUS
-export function startMeditation() {
+export function startMeditation(minutes) {
   if (meditating.value) return
+  if (INCENSE_CHOICES.includes(minutes)) incenseMinutes.value = minutes
   meditating.value = true
   incenseDone.value = false
+  lastReward.value = null
   medSeconds.value = 0
   timer = setInterval(() => {
     medSeconds.value++
-    if (medSeconds.value % 60 === 0) {
-      gain(1)
-      if (state.session) state.session.meditationMin++
-    }
-    if (medSeconds.value >= INCENSE_SECONDS) {
-      gain(INCENSE_BONUS)
-      if (state.session) state.session.incense = (state.session.incense || 0) + 1
-      incenseDone.value = true
-      stopMeditation()
-    }
+    if (medSeconds.value >= incenseMinutes.value * 60) completeMeditation()
   }, 1000)
 }
 
+// 香尽圆满：分钟数×10 禅意 + 解锁下一首未解锁诗
+function completeMeditation() {
+  clearInterval(timer)
+  timer = null
+  meditating.value = false
+  incenseDone.value = true
+  const mins = incenseMinutes.value
+  const zen = mins * ZEN_PER_MINUTE
+  gain(zen)
+  const p = nextPoem()
+  if (p) {
+    state.poems.unlocked.push(p.id)
+    if (state.session) state.session.unlocks++
+  }
+  if (state.session) {
+    state.session.meditationMin += mins
+    state.session.incense = (state.session.incense || 0) + 1
+  }
+  lastReward.value = { zen, poem: p }
+  touch()
+}
+
+// 中途出定：无奖励，但记录实际坐禅时长
 export function stopMeditation() {
   if (!meditating.value) return
   clearInterval(timer)
   timer = null
   meditating.value = false
+  if (state.session) state.session.meditationMin += Math.floor(medSeconds.value / 60)
   touch()
 }
 
@@ -48,7 +66,7 @@ export function nextPoem() {
   return POEMS.find((p) => !state.poems.unlocked.includes(p.id)) || null
 }
 
-// 研读：花禅意值按序解锁下一首
+// 研读：花禅意值按序解锁下一首（坐禅之外的获取途径）
 export function study() {
   const p = nextPoem()
   if (!p || !spend(STUDY_COST)) return null

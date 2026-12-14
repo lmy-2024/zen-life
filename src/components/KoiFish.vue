@@ -8,7 +8,8 @@ const props = defineProps({
 })
 
 const kind = computed(() => FISH_KINDS[props.fish.kind])
-const size = computed(() => 56 + props.fish.growth * 0.6)
+// 体型随成长 0-300 渐大
+const size = computed(() => 44 + props.fish.growth * 0.24)
 </script>
 
 <template>

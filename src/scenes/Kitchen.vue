@@ -1,9 +1,10 @@
 <script setup>
-// 禅意生活 · 灶房场景：食谱烹饪 + 灶火蒸汽
+// 禅意生活 · 灶房场景：食谱烹饪 + 火候指针小游戏 + 灶火蒸汽
 import { ref, computed, onUnmounted } from 'vue'
 import SceneFrame from '../components/SceneFrame.vue'
+import HeatBar from '../components/HeatBar.vue'
 import { state } from '../game/store.js'
-import { RECIPES } from '../game/data/recipes.js'
+import { RECIPES, QUALITY_LABEL } from '../game/data/recipes.js'
 import { ITEM_NAMES } from '../game/data/seeds.js'
 import { canCook, cook } from '../game/systems/kitchen.js'
 
@@ -12,17 +13,15 @@ defineEmits(['back'])
 const art = import.meta.env.BASE_URL + 'art/kitchen.png'
 const msg = ref('')
 const cooking = ref(false)
-const fire = ref(50)
-const heatLeft = ref(0) // 剩余十分之一秒
+const elapsed = ref(0)
+const results = ref([])
 let timer = null
-let inBandMs = 0
 let cookingId = null
 
-// 火候小游戏：8 秒内把火力稳在青区（40–70），火自然衰减，添柴拉升
-const FIRE_MIN = 40
-const FIRE_MAX = 70
-const HEAT_TICKS = 80
-const inBand = computed(() => fire.value >= FIRE_MIN && fire.value <= FIRE_MAX)
+// 火候小游戏：指针 1.6s 周期摆动，三次「控火」停在佳区（40–70）按命中数定品质
+const BAND_MIN = 40
+const BAND_MAX = 70
+const pos = computed(() => 50 + 48 * Math.sin((elapsed.value / 1600) * Math.PI * 2))
 
 const known = computed(() => state.recipes.map((id) => ({ id, ...RECIPES[id] })))
 
@@ -30,31 +29,30 @@ function doCook(id) {
   if (cooking.value || !canCook(id)) return
   cookingId = id
   cooking.value = true
-  fire.value = 50
-  heatLeft.value = HEAT_TICKS
-  inBandMs = 0
-  msg.value = '守火八秒 · 火力保持在青区，弱了便添柴'
+  elapsed.value = 0
+  results.value = []
+  msg.value = '指针摆动 · 三次控火停在青区，中得越多品越佳'
   timer = setInterval(() => {
-    fire.value = Math.max(0, fire.value - 1)
-    if (inBand.value) inBandMs += 100
-    heatLeft.value--
-    if (heatLeft.value <= 0) finishCook()
-  }, 100)
+    elapsed.value += 50
+  }, 50)
 }
 
-function stoke() {
-  if (cooking.value) fire.value = Math.min(100, fire.value + 16)
+function control() {
+  if (!cooking.value || results.value.length >= 3) return
+  const p = pos.value
+  results.value.push(p >= BAND_MIN && p <= BAND_MAX)
+  if (results.value.length >= 3) finishCook()
 }
 
 function finishCook() {
   clearInterval(timer)
   timer = null
-  const ratio = inBandMs / (HEAT_TICKS * 100)
-  const quality = ratio >= 0.8 ? 1.5 : ratio >= 0.5 ? 1 : 0.5
-  const grade = ratio >= 0.8 ? '火候完美' : ratio >= 0.5 ? '火候尚可' : '火候失守'
-  const got = cook(cookingId, quality)
+  const hits = results.value.filter(Boolean).length
+  const res = cook(cookingId, hits)
   cooking.value = false
-  msg.value = got ? `${grade} · ${RECIPES[cookingId].name}出锅 · 禅意 +${got}` : '食材不足'
+  msg.value = res
+    ? `火候${QUALITY_LABEL[res.quality]} · ${RECIPES[cookingId].name}出锅 · 禅意 +${res.got}`
+    : '食材不足'
 }
 
 function needText(r) {
@@ -72,24 +70,21 @@ onUnmounted(() => clearInterval(timer))
       <span class="steam s1"></span>
       <span class="steam s2"></span>
       <span class="steam s3"></span>
-      <span class="fire" :class="{ on: cooking }" :style="{ opacity: cooking ? 0.45 + fire / 180 : 0.5 }"></span>
+      <span class="fire" :class="{ on: cooking }" :style="{ opacity: cooking ? 0.45 + pos / 180 : 0.5 }"></span>
     </div>
 
     <div class="dock">
       <div class="card">
         <p class="card-title">食单 · {{ known.length }} 方</p>
         <div v-if="cooking" class="heat">
-          <p class="heat-title">控火 · 余 {{ (heatLeft / 10).toFixed(1) }} 秒</p>
-          <div class="gauge">
-            <i class="band"></i>
-            <i class="needle" :class="{ good: inBand }" :style="{ left: fire + '%' }"></i>
-          </div>
-          <button class="act stoke" @click="stoke">添柴</button>
+          <p class="heat-title">控火 · {{ results.length }}/3</p>
+          <HeatBar :pos="pos" :band-min="BAND_MIN" :band-max="BAND_MAX" :results="results" />
+          <button class="act stoke" @click="control">控火</button>
         </div>
         <div v-for="r in known" :key="r.id" class="recipe">
           <div class="line">
             <span class="name">{{ r.name }}</span>
-            <span class="zen">+{{ r.zen }} 禅意</span>
+            <span class="zen">完美 +40</span>
             <button class="act" :disabled="cooking || !canCook(r.id)" @click="doCook(r.id)">
               下厨
             </button>
@@ -97,7 +92,7 @@ onUnmounted(() => clearInterval(timer))
           <p class="needs">{{ needText(r) }}</p>
           <p class="desc">{{ r.desc }}</p>
         </div>
-        <p class="hint">{{ msg || '山间小铺可购新食方 · 下厨守火得厚报' }}</p>
+        <p class="hint">{{ msg || '山间小铺可购新食方 · 三次控火定品质：完美+40 / 尚可+20 / 糊+5' }}</p>
       </div>
     </div>
   </SceneFrame>
@@ -211,46 +206,11 @@ onUnmounted(() => clearInterval(timer))
 }
 
 .heat-title {
-  width: 128px;
+  width: 86px;
   white-space: nowrap;
   font-size: 12px;
   color: var(--moss-deep);
   letter-spacing: 1px;
-}
-
-.gauge {
-  position: relative;
-  flex: 1;
-  height: 12px;
-  background: linear-gradient(90deg, #b7c4d0, #e8d9b0 55%, #d98a5f);
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.gauge .band {
-  position: absolute;
-  left: 40%;
-  width: 30%;
-  top: 0;
-  bottom: 0;
-  background: rgba(107, 142, 90, 0.55);
-  border-left: 1px solid var(--moss-deep);
-  border-right: 1px solid var(--moss-deep);
-}
-
-.gauge .needle {
-  position: absolute;
-  top: -1px;
-  bottom: -1px;
-  width: 4px;
-  margin-left: -2px;
-  border-radius: 2px;
-  background: #a63f2e;
-  transition: left 0.1s linear;
-}
-
-.gauge .needle.good {
-  background: var(--moss-deep);
 }
 
 .act.stoke {

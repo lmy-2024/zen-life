@@ -55,7 +55,7 @@ function buyItem(key, cost) {
       <p v-if="!forSale.length" class="sold-out">八方已齐 · 灶上见真章</p>
       <div v-for="r in forSale" :key="r.id" class="row">
         <span class="name">《{{ r.name }}》</span>
-        <span class="own">+{{ r.zen }} 禅意/道</span>
+        <span class="own">完美 +40/道</span>
         <button class="buy" :disabled="state.zen < r.cost" @click="buyRecipe(r.id)">
           {{ r.cost }} 禅意
         </button>

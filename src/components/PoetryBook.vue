@@ -1,41 +1,27 @@
 <script setup>
-// 禅意生活 · 禅居诗集：目录 / 原文注释赏析 / 填句轻问答
+// 禅意生活 · 禅居诗集：目录 / 原文注释赏析 / 填句轻问答入口
 import { ref, computed } from 'vue'
 import { state } from '../game/store.js'
 import { POEMS } from '../game/data/poems.js'
-import { buildQuiz, answerQuiz, QUIZ_REWARD } from '../game/systems/zen.js'
+import { QUIZ_REWARD } from '../game/systems/zen.js'
+import QuizDialog from './QuizDialog.vue'
 
 defineProps({ open: { type: Boolean, default: false } })
 defineEmits(['close'])
 
 const selected = ref(null)
-const quiz = ref(null)
-const feedback = ref('')
+const quizActive = ref(false)
 
 const unlockedPoems = computed(() => POEMS.filter((p) => state.poems.unlocked.includes(p.id)))
 
 function openPoem(p) {
   selected.value = p
-  quiz.value = null
-  feedback.value = ''
+  quizActive.value = false
 }
 
 function backToList() {
   selected.value = null
-  quiz.value = null
-  feedback.value = ''
-}
-
-function startQuiz() {
-  quiz.value = buildQuiz(selected.value)
-  feedback.value = ''
-}
-
-function pick(option) {
-  const ok = answerQuiz(selected.value, option)
-  if (ok === null) return
-  feedback.value = ok ? `悟了 · 禅意 +${QUIZ_REWARD}` : '再想想，诗意在山水之间'
-  if (ok) quiz.value = null
+  quizActive.value = false
 }
 </script>
 
@@ -50,7 +36,7 @@ function pick(option) {
       <!-- 目录 -->
       <template v-if="!selected">
         <p v-if="!unlockedPoems.length" class="empty">
-          诗集尚空 · 回禅房研读可藏诗
+          诗集尚空 · 回禅房坐禅或研读可藏诗
         </p>
         <button v-for="p in unlockedPoems" :key="p.id" class="entry" @click="openPoem(p)">
           <span class="t">《{{ p.title }}》</span>
@@ -65,32 +51,22 @@ function pick(option) {
         <p class="poem-title">《{{ selected.title }}》</p>
         <p class="poem-author">{{ selected.dynasty }} · {{ selected.author }}</p>
 
-        <div v-if="!quiz" class="lines">
-          <p v-for="(l, i) in selected.lines" :key="i">{{ l }}</p>
-        </div>
-        <div v-else class="lines quiz-lines">
-          <p v-for="(l, i) in quiz.prompt" :key="i" :class="{ blank: l === '＿＿＿＿＿' }">{{ l }}</p>
-        </div>
-
-        <template v-if="!quiz">
+        <QuizDialog v-if="quizActive" :poem="selected" @done="quizActive = false" />
+        <template v-else>
+          <div class="lines">
+            <p v-for="(l, i) in selected.lines" :key="i">{{ l }}</p>
+          </div>
           <p class="note">注 · {{ selected.note }}</p>
           <p class="apprec">赏 · {{ selected.apprec }}</p>
           <button
             v-if="!state.poems.quizDone.includes(selected.id)"
             class="act"
-            @click="startQuiz"
+            @click="quizActive = true"
           >
             试填一句 · 悟得 {{ QUIZ_REWARD }} 禅意
           </button>
           <p v-else class="done-line">此诗已悟</p>
         </template>
-        <template v-else>
-          <p class="quiz-tip">选出空缺的一句</p>
-          <button v-for="o in quiz.options" :key="o" class="option" @click="pick(o)">
-            {{ o }}
-          </button>
-        </template>
-        <p class="feedback">{{ feedback }}</p>
       </template>
     </div>
   </div>
@@ -194,10 +170,6 @@ function pick(option) {
   line-height: 2;
 }
 
-.lines .blank {
-  color: var(--accent);
-}
-
 .note,
 .apprec {
   margin-top: 10px;
@@ -223,37 +195,5 @@ function pick(option) {
   color: #a63f2e;
   font-size: 13px;
   letter-spacing: 3px;
-}
-
-.quiz-tip {
-  margin: 12px 0 6px;
-  text-align: center;
-  color: var(--ink-soft);
-  font-size: 12px;
-  letter-spacing: 2px;
-}
-
-.option {
-  display: block;
-  width: 100%;
-  margin: 6px 0;
-  padding: 8px;
-  background: var(--paper-deep);
-  border-radius: 8px;
-  font-size: 14px;
-  letter-spacing: 3px;
-}
-
-.option:hover {
-  background: var(--sand);
-}
-
-.feedback {
-  margin-top: 10px;
-  min-height: 18px;
-  text-align: center;
-  color: var(--moss-deep);
-  font-size: 13px;
-  letter-spacing: 2px;
 }
 </style>

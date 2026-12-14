@@ -31,7 +31,7 @@ const groups = computed(() => [
           </span>
         </div>
       </div>
-      <p class="foot-line">收获花草、下厨做菜、养鲤至壮，皆入此册</p>
+      <p class="foot-line">收获花草、下厨做菜、养鲤至成鱼，皆入此册</p>
     </div>
   </div>
 </template>
