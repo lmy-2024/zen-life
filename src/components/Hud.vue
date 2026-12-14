@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { state } from '../game/store.js'
 import { now, daypart, DAYPART_LABEL, shichen, dateLabel } from '../game/time.js'
 
-defineEmits(['toggle-mute', 'open-shop', 'open-collect'])
+defineEmits(['toggle-mute', 'open-shop', 'open-collect', 'open-journal'])
 
 const dp = computed(() => daypart(now.value))
 </script>
@@ -18,6 +18,7 @@ const dp = computed(() => daypart(now.value))
     </button>
     <button class="chip soft btn" @click="$emit('open-shop')">铺</button>
     <button class="chip soft btn" @click="$emit('open-collect')">鉴</button>
+    <button class="chip soft btn" @click="$emit('open-journal')">志</button>
   </div>
 </template>
 

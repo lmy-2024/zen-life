@@ -11,12 +11,14 @@ npmRebuild: false
 win:
   target: portable
   icon: build/icon.ico
+  # 本机 rcedit 在 builder 子进程内写资源失败（手动调用同参数成功），跳过内置编辑；
+  # 注意：打包后绝不可再 rcedit 便携 exe，会破坏 NSIS CRC 自检
+  signAndEditExecutable: false
   artifactName: ZenLife-${version}.exe
 portable:
   artifactName: ZenLife-${version}.exe
 mac:
   target: dmg
-  icon: build/icon.icns
   category: public.app-category.games
   artifactName: ZenLife-${version}-${arch}.dmg
 dmg:

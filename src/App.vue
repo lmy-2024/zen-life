@@ -5,10 +5,11 @@ import { state, init, toggleMute } from './game/store.js'
 import { startAudio, setMuted } from './game/audio.js'
 import { tickGarden } from './game/systems/garden.js'
 import { tickFish } from './game/systems/fish.js'
-import { applyOffline } from './game/systems/offline.js'
+import { applyOffline, offlineSummary } from './game/systems/offline.js'
 import Hud from './components/Hud.vue'
 import ShopPanel from './components/ShopPanel.vue'
 import CollectionPanel from './components/CollectionPanel.vue'
+import JournalPanel from './components/JournalPanel.vue'
 import MainScene from './scenes/MainScene.vue'
 import Garden from './scenes/Garden.vue'
 import ZenRoom from './scenes/ZenRoom.vue'
@@ -19,6 +20,8 @@ import SceneFrame from './components/SceneFrame.vue'
 const scene = ref('main')
 const shopOpen = ref(false)
 const collectOpen = ref(false)
+const journalOpen = ref(false)
+const offlineDismissed = ref(false)
 
 const SUB = {
   zen: { art: 'zenroom.png', title: '禅房' },
@@ -71,7 +74,12 @@ watch(
       <p class="subtitle">一方庭院 · 半日闲心</p>
     </header>
 
-    <Hud @toggle-mute="toggleMute" @open-shop="shopOpen = true" @open-collect="collectOpen = true" />
+    <Hud
+      @toggle-mute="toggleMute"
+      @open-shop="shopOpen = true"
+      @open-collect="collectOpen = true"
+      @open-journal="journalOpen = true"
+    />
 
     <main class="stage">
       <MainScene v-if="scene === 'main'" @enter="enter" />
@@ -91,6 +99,22 @@ watch(
 
     <ShopPanel :open="shopOpen" @close="shopOpen = false" />
     <CollectionPanel :open="collectOpen" @close="collectOpen = false" />
+    <JournalPanel :open="journalOpen" @close="journalOpen = false" />
+
+    <!-- 离线结算弹窗：上次离开后的生长与禅意补算 -->
+    <div v-if="offlineSummary && !offlineDismissed" class="offline">
+      <div class="offline-card">
+        <p class="offline-title">别来无恙</p>
+        <p class="offline-line">
+          你离开的 {{ offlineSummary.minutes }} 分钟里：
+        </p>
+        <p class="offline-line">
+          禅意 +{{ offlineSummary.zen }} · 植物长进 {{ offlineSummary.grown }} 畦 · 锦鲤长进
+          {{ offlineSummary.fishGrown }} 尾
+        </p>
+        <button class="offline-btn" @click="offlineDismissed = true">回到庭院</button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -151,5 +175,47 @@ watch(
   font-size: 12px;
   letter-spacing: 3px;
   padding-bottom: 4px;
+}
+
+.offline {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(58, 58, 53, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.offline-card {
+  background: var(--paper);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 22px 30px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.offline-title {
+  font-size: 18px;
+  letter-spacing: 6px;
+  text-indent: 6px;
+}
+
+.offline-line {
+  color: var(--ink-soft);
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+
+.offline-btn {
+  margin-top: 6px;
+  background: var(--moss);
+  color: #fff;
+  border-radius: 8px;
+  padding: 8px 22px;
+  letter-spacing: 3px;
 }
 </style>
