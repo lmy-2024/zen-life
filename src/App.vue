@@ -9,6 +9,7 @@ import Hud from './components/Hud.vue'
 import ShopPanel from './components/ShopPanel.vue'
 import MainScene from './scenes/MainScene.vue'
 import Garden from './scenes/Garden.vue'
+import ZenRoom from './scenes/ZenRoom.vue'
 import SceneFrame from './components/SceneFrame.vue'
 
 const scene = ref('main')
@@ -67,6 +68,7 @@ watch(
     <main class="stage">
       <MainScene v-if="scene === 'main'" @enter="enter" />
       <Garden v-else-if="scene === 'garden'" @back="back" />
+      <ZenRoom v-else-if="scene === 'zen'" @back="back" />
       <SceneFrame v-else :art="subArt" :title="sub.title" @back="back">
         <div class="coming">
           <span class="seal">禅</span>
