@@ -1,0 +1,86 @@
+// 禅意生活 · 全局状态：reactive 单例 + 自动存档 + 会话日志骨架
+import { reactive } from 'vue'
+import { readSave, writeSave, writeSaveSync } from '../platform/save.js'
+
+const SAVE_VERSION = 1
+
+function defaultPlots() {
+  return Array.from({ length: 6 }, (_, i) => ({ id: i, unlocked: i < 3, plant: null }))
+}
+
+function defaultFish() {
+  return [{ id: 'f1', kind: 'red-white', name: '小赤', growth: 0, satiety: 80, born: Date.now() }]
+}
+
+export function defaultState() {
+  return {
+    version: SAVE_VERSION,
+    zen: 50,
+    inventory: { rice: 3, feed: 2 },
+    plots: defaultPlots(),
+    fish: defaultFish(),
+    poems: { unlocked: [], quizDone: [] },
+    recipes: ['chrysanthemum-tea', 'lotus-porridge'],
+    collections: { flowers: [], dishes: [], fish: ['red-white'] },
+    journal: [],
+    lastSeen: Date.now(),
+    settings: { muted: false },
+    session: null
+  }
+}
+
+export const state = reactive(defaultState())
+
+export function serialize() {
+  return JSON.parse(JSON.stringify(state))
+}
+
+let saveTimer = null
+// 状态变更调用：刷新 lastSeen 并 debounce 2s 落盘
+export function touch() {
+  state.lastSeen = Date.now()
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    writeSave(serialize())
+  }, 2000)
+}
+
+export function flushSync() {
+  clearTimeout(saveTimer)
+  writeSaveSync(serialize())
+}
+
+export function startSession() {
+  state.session = {
+    start: Date.now(),
+    meditationMin: 0,
+    cooks: 0,
+    harvests: 0,
+    feeds: 0,
+    unlocks: 0
+  }
+}
+
+export function endSession() {
+  if (!state.session) return
+  const s = state.session
+  if (Date.now() - s.start > 10000) state.journal.push({ ...s, end: Date.now() })
+  state.session = null
+}
+
+export async function init() {
+  const saved = await readSave()
+  if (saved && saved.version === SAVE_VERSION) {
+    const base = defaultState()
+    Object.assign(state, base, saved, {
+      settings: { ...base.settings, ...(saved.settings || {}) },
+      session: null
+    })
+  }
+  startSession()
+  touch()
+  window.addEventListener('beforeunload', () => {
+    endSession()
+    flushSync()
+  })
+}

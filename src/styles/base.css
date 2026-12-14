@@ -1,0 +1,41 @@
+/* 禅意生活 · 全局基调：宣纸底色 + 墨色文字 + 苔绿点缀 */
+:root {
+  --paper: #f5f1e8;
+  --paper-deep: #ece5d8;
+  --ink: #3a3a35;
+  --ink-soft: #7a766c;
+  --moss: #7d9b76;
+  --moss-deep: #5c7a56;
+  --sand: #e8e0cf;
+  --water: #a8c5c0;
+  --accent: #c98d6b;
+  --radius: 12px;
+  --shadow: 0 2px 12px rgba(58, 58, 53, 0.08);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: inherit;
+}
