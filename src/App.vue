@@ -1,7 +1,7 @@
 <script setup>
 // 禅意生活 · 应用外壳：场景路由 + HUD + 环境音接入
 import { ref, computed, watch, onMounted } from 'vue'
-import { state, init, toggleMute } from './game/store.js'
+import { state, init, toggleMute, checkpointSession, touch } from './game/store.js'
 import { startAudio, setMuted } from './game/audio.js'
 import { tickGarden } from './game/systems/garden.js'
 import { tickFish } from './game/systems/fish.js'
@@ -10,6 +10,7 @@ import Hud from './components/Hud.vue'
 import ShopPanel from './components/ShopPanel.vue'
 import CollectionPanel from './components/CollectionPanel.vue'
 import JournalPanel from './components/JournalPanel.vue'
+import PoemPanel from './components/PoemPanel.vue'
 import MainScene from './scenes/MainScene.vue'
 import Garden from './scenes/Garden.vue'
 import ZenRoom from './scenes/ZenRoom.vue'
@@ -21,6 +22,7 @@ const scene = ref('main')
 const shopOpen = ref(false)
 const collectOpen = ref(false)
 const journalOpen = ref(false)
+const poemsOpen = ref(false)
 const offlineDismissed = ref(false)
 
 const SUB = {
@@ -44,12 +46,16 @@ function back() {
 onMounted(async () => {
   await init()
   applyOffline()
+  // 离线结算完成后再刷新 lastSeen，标记新会话起点
+  touch()
   setMuted(state.settings.muted)
   // 全局心跳：推进植物与锦鲤生长
   setInterval(() => {
     tickGarden()
     tickFish()
   }, 5000)
+  // 久玩保护：每 5 分钟把当前小住分段记入日志并落盘
+  setInterval(checkpointSession, 5 * 60 * 1000)
   // 浏览器自动播放策略：首次交互后启动环境音
   window.addEventListener(
     'pointerdown',
@@ -79,6 +85,7 @@ watch(
       @open-shop="shopOpen = true"
       @open-collect="collectOpen = true"
       @open-journal="journalOpen = true"
+      @open-poems="poemsOpen = true"
     />
 
     <main class="stage">
@@ -100,6 +107,7 @@ watch(
     <ShopPanel :open="shopOpen" @close="shopOpen = false" />
     <CollectionPanel :open="collectOpen" @close="collectOpen = false" />
     <JournalPanel :open="journalOpen" @close="journalOpen = false" />
+    <PoemPanel :open="poemsOpen" @close="poemsOpen = false" />
 
     <!-- 离线结算弹窗：上次离开后的生长与禅意补算 -->
     <div v-if="offlineSummary && !offlineDismissed" class="offline">

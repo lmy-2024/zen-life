@@ -6,3 +6,7 @@ save
 *.local
 *.log
 .vite
+shots
+scripts/tmp-*
+ci-check.cjs
+review_diff.txt

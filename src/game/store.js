@@ -47,6 +47,7 @@ export function touch() {
 
 export function flushSync() {
   clearTimeout(saveTimer)
+  state.lastSeen = Date.now()
   writeSaveSync(serialize())
 }
 
@@ -59,6 +60,7 @@ export function startSession() {
   state.session = {
     start: Date.now(),
     meditationMin: 0,
+    incense: 0,
     cooks: 0,
     harvests: 0,
     feeds: 0,
@@ -73,6 +75,16 @@ export function endSession() {
   state.session = null
 }
 
+// 长会话分段：每 5 分钟把当前小住记入日志并落盘，另起新段，久玩不丢记录
+export function checkpointSession() {
+  if (!state.session) return
+  const s = state.session
+  if (Date.now() - s.start <= 10000) return
+  state.journal.push({ ...s, end: Date.now() })
+  startSession()
+  touch()
+}
+
 export async function init() {
   const saved = await readSave()
   if (saved && saved.version === SAVE_VERSION) {
@@ -83,7 +95,8 @@ export async function init() {
     })
   }
   startSession()
-  touch()
+  // 注意：此处不可 touch()，否则 lastSeen 被刷新，离线结算永远算出 0；
+  // 由 App 在 applyOffline() 之后再 touch() 标记新会话起点
   window.addEventListener('beforeunload', () => {
     endSession()
     flushSync()

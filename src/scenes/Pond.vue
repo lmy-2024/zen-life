@@ -1,6 +1,6 @@
 <script setup>
 // 禅意生活 · 池塘场景：锦鲤游弋 + 喂食 / 请鱼
-import { computed } from 'vue'
+import { computed, ref, onUnmounted } from 'vue'
 import SceneFrame from '../components/SceneFrame.vue'
 import KoiFish from '../components/KoiFish.vue'
 import { state } from '../game/store.js'
@@ -23,6 +23,24 @@ function swimStyle(i) {
 
 const feedCount = computed(() => state.inventory.feed || 0)
 const full = computed(() => state.fish.length >= MAX_FISH)
+
+// 投食粒子：饲料落入鱼位水面，涟漪散开后自清
+const splashes = ref([])
+const splashTimers = new Set()
+let splashSeq = 0
+function doFeed(f, i) {
+  if (!feed(f.id)) return
+  const pos = swimStyle(i)
+  const id = ++splashSeq
+  splashes.value.push({ id, left: pos.left, top: pos.top })
+  const t = setTimeout(() => {
+    splashes.value = splashes.value.filter((s) => s.id !== id)
+    splashTimers.delete(t)
+  }, 2200)
+  splashTimers.add(t)
+}
+
+onUnmounted(() => splashTimers.forEach(clearTimeout))
 </script>
 
 <template>
@@ -32,23 +50,29 @@ const full = computed(() => state.fish.length >= MAX_FISH)
         <KoiFish :fish="f" />
       </div>
       <span v-if="!state.fish.length" class="empty-water">池水空空 · 请一尾鲤吧</span>
+      <div v-for="s in splashes" :key="s.id" class="splash" :style="{ left: s.left, top: s.top }">
+        <i v-for="n in 6" :key="n" class="pellet" :style="{ '--dx': (n * 11 - 33) + 'px', '--delay': (n * 0.06) + 's' }"></i>
+        <i class="ripple"></i>
+      </div>
     </div>
 
     <div class="dock">
       <div class="card">
         <p class="card-title">鱼册 · 存鱼食 {{ feedCount }}</p>
-        <div v-for="f in state.fish" :key="f.id" class="row">
+        <div v-for="(f, i) in state.fish" :key="f.id" class="row">
           <span class="name">{{ f.name }}</span>
           <span class="stage">{{ FISH_STAGES[stageOf(f)] }}</span>
-          <span class="bar">
+          <span class="bar" :title="'饱食 ' + f.satiety">
             <i class="fill satiety" :style="{ width: f.satiety + '%' }"></i>
           </span>
-          <span class="bar">
+          <span class="num">{{ f.satiety }}</span>
+          <span class="bar" :title="'成长 ' + f.growth">
             <i class="fill growth" :style="{ width: f.growth + '%' }"></i>
           </span>
-          <button class="act" :disabled="feedCount < 1" @click="feed(f.id)">喂食</button>
+          <span class="num">{{ f.growth }}</span>
+          <button class="act" :disabled="feedCount < 1" @click="doFeed(f, i)">喂食</button>
         </div>
-        <p class="hint">上条饱食 · 下条成长；饱食足则随时间长大</p>
+        <p class="hint">上条饱食 · 下条成长；饱食足则随时间长大，壮鱼入图鉴</p>
       </div>
 
       <div class="card">
@@ -101,6 +125,63 @@ const full = computed(() => state.fish.length >= MAX_FISH)
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
 }
 
+.splash {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.pellet {
+  position: absolute;
+  left: 0;
+  top: -46px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #c9a25e;
+  box-shadow: 0 0 2px rgba(90, 60, 20, 0.5);
+  animation: pellet 0.9s ease-in var(--delay) forwards;
+  opacity: 0;
+}
+
+@keyframes pellet {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), 52px);
+    opacity: 0;
+  }
+}
+
+.ripple {
+  position: absolute;
+  left: -18px;
+  top: -8px;
+  width: 36px;
+  height: 16px;
+  border: 2px solid rgba(245, 241, 232, 0.65);
+  border-radius: 50%;
+  animation: ripple 1.6s ease-out 0.55s forwards;
+  opacity: 0;
+}
+
+@keyframes ripple {
+  0% {
+    transform: scale(0.3);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
 .dock {
   position: absolute;
   left: 0;
@@ -144,6 +225,13 @@ const full = computed(() => state.fish.length >= MAX_FISH)
   width: 34px;
   color: var(--ink-soft);
   font-size: 12px;
+}
+
+.num {
+  width: 22px;
+  text-align: right;
+  color: var(--ink-soft);
+  font-size: 11px;
 }
 
 .bar {

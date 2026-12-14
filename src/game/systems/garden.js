@@ -2,7 +2,6 @@
 import { state, touch } from '../store.js'
 import { SEEDS } from '../data/seeds.js'
 import { gain, addItem, takeSeed, spend } from './economy.js'
-import { unlockRecipesFor } from './kitchen.js'
 
 const MIN = 60000
 export const PLOT_COST = { 3: 50, 4: 100, 5: 150 }
@@ -62,7 +61,6 @@ export function harvest(plotId) {
   if (!p || p.stage < 3) return false
   const seed = SEEDS[p.seed]
   addItem(seed.ingredient, 2)
-  unlockRecipesFor(seed.ingredient)
   gain(15)
   if (!state.collections.flowers.includes(p.seed)) state.collections.flowers.push(p.seed)
   if (state.session) state.session.harvests++

@@ -8,11 +8,14 @@ import { POEMS } from '../game/data/poems.js'
 import {
   meditating,
   medSeconds,
+  incenseDone,
   startMeditation,
   stopMeditation,
   study,
   nextPoem,
-  STUDY_COST
+  STUDY_COST,
+  INCENSE_SECONDS,
+  INCENSE_BONUS
 } from '../game/systems/zen.js'
 
 defineEmits(['back'])
@@ -22,9 +25,12 @@ const poemsOpen = ref(false)
 const studyMsg = ref('')
 
 const breathIn = computed(() => medSeconds.value % 8 < 4)
+// 香枝剩余秒数与倒计时
+const incenseLeft = computed(() => Math.max(0, INCENSE_SECONDS - medSeconds.value))
+const stickH = computed(() => 4 + Math.round((incenseLeft.value / INCENSE_SECONDS) * 56))
 const mmss = computed(() => {
-  const m = Math.floor(medSeconds.value / 60)
-  const s = medSeconds.value % 60
+  const m = Math.floor(incenseLeft.value / 60)
+  const s = incenseLeft.value % 60
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 })
 const unlockedCount = computed(() => state.poems.unlocked.length)
@@ -43,17 +49,27 @@ onUnmounted(stopMeditation)
     <div class="room">
       <div class="card sit">
         <p class="card-title">坐禅</p>
-        <div class="breath-wrap">
-          <div class="breath" :class="{ on: meditating }"></div>
-          <span class="breath-label">
-            {{ meditating ? (breathIn ? '吸' : '呼') : '静' }}
-          </span>
+        <div class="sit-row">
+          <div class="incense" :class="{ lit: meditating }" :style="{ '--h': stickH + 'px' }">
+            <span v-if="meditating" class="smoke"></span>
+            <span v-if="meditating" class="ember"></span>
+            <span class="stick" :style="{ height: stickH + 'px' }"></span>
+            <span class="holder"></span>
+          </div>
+          <div class="breath-wrap">
+            <div class="breath" :class="{ on: meditating }"></div>
+            <span class="breath-label">
+              {{ meditating ? (breathIn ? '吸' : '呼') : '静' }}
+            </span>
+          </div>
         </div>
         <p class="timer">{{ mmss }}</p>
         <button class="act" @click="meditating ? stopMeditation() : startMeditation()">
           {{ meditating ? '出定' : '入定' }}
         </button>
-        <p class="hint">每满一分钟 · 禅意 +1</p>
+        <p class="hint">
+          {{ incenseDone ? `一炷香尽 · 圆满 +${INCENSE_BONUS} 禅意` : '一炷香五分钟 · 每分钟 +1 · 香尽 +' + INCENSE_BONUS }}
+        </p>
       </div>
 
       <div class="card shelf">
@@ -97,6 +113,82 @@ onUnmounted(stopMeditation)
   letter-spacing: 6px;
   text-indent: 6px;
   font-size: 16px;
+}
+
+.sit-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.incense {
+  position: relative;
+  width: 20px;
+  height: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.incense .stick {
+  width: 3px;
+  background: linear-gradient(#8a5a3b, #6b4226);
+  border-radius: 2px;
+  transition: height 1s linear;
+}
+
+.incense .holder {
+  width: 16px;
+  height: 6px;
+  margin-top: -1px;
+  background: var(--moss-deep);
+  border-radius: 3px 3px 2px 2px;
+}
+
+.incense .ember {
+  position: absolute;
+  bottom: calc(6px + var(--h, 60px));
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(#ffd9a0, #e06a2b);
+  box-shadow: 0 0 6px 2px rgba(224, 106, 43, 0.55);
+  animation: ember 2s ease-in-out infinite;
+}
+
+.incense .smoke {
+  position: absolute;
+  bottom: calc(12px + var(--h, 60px));
+  width: 2px;
+  height: 22px;
+  background: linear-gradient(rgba(120, 120, 110, 0), rgba(120, 120, 110, 0.45));
+  border-radius: 2px;
+  animation: smoke 3s ease-in-out infinite;
+}
+
+@keyframes ember {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes smoke {
+  0% {
+    transform: translateY(0) scaleY(0.7);
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(-14px) scaleY(1.15);
+    opacity: 0;
+  }
 }
 
 .breath-wrap {

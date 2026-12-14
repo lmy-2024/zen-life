@@ -4,23 +4,34 @@ import { state, touch } from '../store.js'
 import { gain, spend } from './economy.js'
 import { POEMS } from '../data/poems.js'
 
-export const STUDY_COST = 8
-export const QUIZ_REWARD = 6
+export const STUDY_COST = 20
+export const QUIZ_REWARD = 15
+// 一炷香五分钟；香尽圆满额外奖励
+export const INCENSE_SECONDS = 300
+export const INCENSE_BONUS = 5
 
 export const meditating = ref(false)
 export const medSeconds = ref(0)
+export const incenseDone = ref(false)
 let timer = null
 
-// 坐禅：每满 1 分钟 +1 禅意，计入本次会话记录
+// 坐禅：每满 1 分钟 +1 禅意；一炷香尽则圆满出定，额外 +INCENSE_BONUS
 export function startMeditation() {
   if (meditating.value) return
   meditating.value = true
+  incenseDone.value = false
   medSeconds.value = 0
   timer = setInterval(() => {
     medSeconds.value++
     if (medSeconds.value % 60 === 0) {
       gain(1)
       if (state.session) state.session.meditationMin++
+    }
+    if (medSeconds.value >= INCENSE_SECONDS) {
+      gain(INCENSE_BONUS)
+      if (state.session) state.session.incense = (state.session.incense || 0) + 1
+      incenseDone.value = true
+      stopMeditation()
     }
   }, 1000)
 }

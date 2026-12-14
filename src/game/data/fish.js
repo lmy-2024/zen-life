@@ -6,11 +6,11 @@ export const FISH_KINDS = {
   asagi: { name: '浅黄', cost: 100, body: '#7a9bb5', patch: '#d95f4c' }
 }
 
-export const FISH_STAGES = ['鱼苗', '幼鱼', '成鱼', '壮鱼']
+// 三阶段：鱼苗 → 成鱼 → 壮鱼（圆满入图鉴）
+export const FISH_STAGES = ['鱼苗', '成鱼', '壮鱼']
 
 export function fishStage(growth) {
-  if (growth >= 100) return 3
-  if (growth >= 60) return 2
-  if (growth >= 30) return 1
+  if (growth >= 100) return 2
+  if (growth >= 50) return 1
   return 0
 }

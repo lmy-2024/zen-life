@@ -1,11 +1,16 @@
 <script setup>
-// 禅意生活 · 商店：种子 / 鱼食 / 米
+// 禅意生活 · 商店：种子 / 鱼食 / 米 / 食方
+import { computed } from 'vue'
 import { state } from '../game/store.js'
 import { SEEDS, ITEM_NAMES } from '../game/data/seeds.js'
+import { RECIPES } from '../game/data/recipes.js'
 import { spend, addItem, addSeed } from '../game/systems/economy.js'
+import { lockedRecipes, recipeCost, buyRecipe } from '../game/systems/kitchen.js'
 
 defineProps({ open: { type: Boolean, default: false } })
 defineEmits(['close'])
+
+const forSale = computed(() => lockedRecipes().map((id) => ({ id, ...RECIPES[id], cost: recipeCost(id) })))
 
 function buySeed(id) {
   if (spend(SEEDS[id].cost)) addSeed(id)
@@ -44,6 +49,16 @@ function buyItem(key, cost) {
         <span class="name">{{ ITEM_NAMES.rice }}</span>
         <span class="own">存 {{ state.inventory.rice || 0 }}</span>
         <button class="buy" :disabled="state.zen < 5" @click="buyItem('rice', 5)">5 禅意</button>
+      </div>
+
+      <p class="group">食方 · 已得 {{ state.recipes.length }}/{{ Object.keys(RECIPES).length }}</p>
+      <p v-if="!forSale.length" class="sold-out">八方已齐 · 灶上见真章</p>
+      <div v-for="r in forSale" :key="r.id" class="row">
+        <span class="name">《{{ r.name }}》</span>
+        <span class="own">+{{ r.zen }} 禅意/道</span>
+        <button class="buy" :disabled="state.zen < r.cost" @click="buyRecipe(r.id)">
+          {{ r.cost }} 禅意
+        </button>
       </div>
     </div>
   </div>
@@ -127,5 +142,12 @@ function buyItem(key, cost) {
   background: var(--paper-deep);
   color: var(--ink-soft);
   cursor: not-allowed;
+}
+
+.sold-out {
+  padding: 6px 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  letter-spacing: 2px;
 }
 </style>

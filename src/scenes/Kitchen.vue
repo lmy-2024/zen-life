@@ -12,20 +12,49 @@ defineEmits(['back'])
 const art = import.meta.env.BASE_URL + 'art/kitchen.png'
 const msg = ref('')
 const cooking = ref(false)
+const fire = ref(50)
+const heatLeft = ref(0) // 剩余十分之一秒
 let timer = null
+let inBandMs = 0
+let cookingId = null
+
+// 火候小游戏：8 秒内把火力稳在青区（40–70），火自然衰减，添柴拉升
+const FIRE_MIN = 40
+const FIRE_MAX = 70
+const HEAT_TICKS = 80
+const inBand = computed(() => fire.value >= FIRE_MIN && fire.value <= FIRE_MAX)
 
 const known = computed(() => state.recipes.map((id) => ({ id, ...RECIPES[id] })))
 
 function doCook(id) {
   if (cooking.value || !canCook(id)) return
+  cookingId = id
   cooking.value = true
-  msg.value = '灶上火正旺……'
-  // 1.5 秒灶火演出后出锅
-  timer = setTimeout(() => {
-    const ok = cook(id)
-    cooking.value = false
-    msg.value = ok ? `出锅 · ${RECIPES[id].name} · 禅意 +${RECIPES[id].zen}` : '食材不足'
-  }, 1500)
+  fire.value = 50
+  heatLeft.value = HEAT_TICKS
+  inBandMs = 0
+  msg.value = '守火八秒 · 火力保持在青区，弱了便添柴'
+  timer = setInterval(() => {
+    fire.value = Math.max(0, fire.value - 1)
+    if (inBand.value) inBandMs += 100
+    heatLeft.value--
+    if (heatLeft.value <= 0) finishCook()
+  }, 100)
+}
+
+function stoke() {
+  if (cooking.value) fire.value = Math.min(100, fire.value + 16)
+}
+
+function finishCook() {
+  clearInterval(timer)
+  timer = null
+  const ratio = inBandMs / (HEAT_TICKS * 100)
+  const quality = ratio >= 0.8 ? 1.5 : ratio >= 0.5 ? 1 : 0.5
+  const grade = ratio >= 0.8 ? '火候完美' : ratio >= 0.5 ? '火候尚可' : '火候失守'
+  const got = cook(cookingId, quality)
+  cooking.value = false
+  msg.value = got ? `${grade} · ${RECIPES[cookingId].name}出锅 · 禅意 +${got}` : '食材不足'
 }
 
 function needText(r) {
@@ -34,7 +63,7 @@ function needText(r) {
     .join(' ')
 }
 
-onUnmounted(() => clearTimeout(timer))
+onUnmounted(() => clearInterval(timer))
 </script>
 
 <template>
@@ -43,12 +72,20 @@ onUnmounted(() => clearTimeout(timer))
       <span class="steam s1"></span>
       <span class="steam s2"></span>
       <span class="steam s3"></span>
-      <span class="fire" :class="{ on: cooking }"></span>
+      <span class="fire" :class="{ on: cooking }" :style="{ opacity: cooking ? 0.45 + fire / 180 : 0.5 }"></span>
     </div>
 
     <div class="dock">
       <div class="card">
         <p class="card-title">食单 · {{ known.length }} 方</p>
+        <div v-if="cooking" class="heat">
+          <p class="heat-title">控火 · 余 {{ (heatLeft / 10).toFixed(1) }} 秒</p>
+          <div class="gauge">
+            <i class="band"></i>
+            <i class="needle" :class="{ good: inBand }" :style="{ left: fire + '%' }"></i>
+          </div>
+          <button class="act stoke" @click="stoke">添柴</button>
+        </div>
         <div v-for="r in known" :key="r.id" class="recipe">
           <div class="line">
             <span class="name">{{ r.name }}</span>
@@ -60,7 +97,7 @@ onUnmounted(() => clearTimeout(timer))
           <p class="needs">{{ needText(r) }}</p>
           <p class="desc">{{ r.desc }}</p>
         </div>
-        <p class="hint">{{ msg || '收获新食材会自动得新食方' }}</p>
+        <p class="hint">{{ msg || '山间小铺可购新食方 · 下厨守火得厚报' }}</p>
       </div>
     </div>
   </SceneFrame>
@@ -163,6 +200,61 @@ onUnmounted(() => clearTimeout(timer))
 .card-title {
   letter-spacing: 4px;
   font-size: 14px;
+}
+
+.heat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--paper-deep);
+}
+
+.heat-title {
+  width: 128px;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--moss-deep);
+  letter-spacing: 1px;
+}
+
+.gauge {
+  position: relative;
+  flex: 1;
+  height: 12px;
+  background: linear-gradient(90deg, #b7c4d0, #e8d9b0 55%, #d98a5f);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.gauge .band {
+  position: absolute;
+  left: 40%;
+  width: 30%;
+  top: 0;
+  bottom: 0;
+  background: rgba(107, 142, 90, 0.55);
+  border-left: 1px solid var(--moss-deep);
+  border-right: 1px solid var(--moss-deep);
+}
+
+.gauge .needle {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: #a63f2e;
+  transition: left 0.1s linear;
+}
+
+.gauge .needle.good {
+  background: var(--moss-deep);
+}
+
+.act.stoke {
+  padding: 4px 14px;
 }
 
 .recipe {
