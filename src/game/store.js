@@ -9,7 +9,7 @@ function defaultPlots() {
 }
 
 function defaultFish() {
-  return [{ id: 'f1', kind: 'red-white', name: '小赤', growth: 0, satiety: 80, born: Date.now() }]
+  return [{ id: 'f1', kind: 'red-white', name: '小赤', growth: 0, satiety: 80, born: Date.now(), lastTick: Date.now() }]
 }
 
 export function defaultState() {

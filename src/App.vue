@@ -4,16 +4,21 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { state, init, toggleMute } from './game/store.js'
 import { startAudio, setMuted } from './game/audio.js'
 import { tickGarden } from './game/systems/garden.js'
+import { tickFish } from './game/systems/fish.js'
 import { applyOffline } from './game/systems/offline.js'
 import Hud from './components/Hud.vue'
 import ShopPanel from './components/ShopPanel.vue'
+import CollectionPanel from './components/CollectionPanel.vue'
 import MainScene from './scenes/MainScene.vue'
 import Garden from './scenes/Garden.vue'
 import ZenRoom from './scenes/ZenRoom.vue'
+import Pond from './scenes/Pond.vue'
+import Kitchen from './scenes/Kitchen.vue'
 import SceneFrame from './components/SceneFrame.vue'
 
 const scene = ref('main')
 const shopOpen = ref(false)
+const collectOpen = ref(false)
 
 const SUB = {
   zen: { art: 'zenroom.png', title: '禅房' },
@@ -37,8 +42,11 @@ onMounted(async () => {
   await init()
   applyOffline()
   setMuted(state.settings.muted)
-  // 全局心跳：推进植物生长
-  setInterval(() => tickGarden(), 5000)
+  // 全局心跳：推进植物与锦鲤生长
+  setInterval(() => {
+    tickGarden()
+    tickFish()
+  }, 5000)
   // 浏览器自动播放策略：首次交互后启动环境音
   window.addEventListener(
     'pointerdown',
@@ -63,12 +71,14 @@ watch(
       <p class="subtitle">一方庭院 · 半日闲心</p>
     </header>
 
-    <Hud @toggle-mute="toggleMute" @open-shop="shopOpen = true" />
+    <Hud @toggle-mute="toggleMute" @open-shop="shopOpen = true" @open-collect="collectOpen = true" />
 
     <main class="stage">
       <MainScene v-if="scene === 'main'" @enter="enter" />
       <Garden v-else-if="scene === 'garden'" @back="back" />
       <ZenRoom v-else-if="scene === 'zen'" @back="back" />
+      <Pond v-else-if="scene === 'pond'" @back="back" />
+      <Kitchen v-else-if="scene === 'kitchen'" @back="back" />
       <SceneFrame v-else :art="subArt" :title="sub.title" @back="back">
         <div class="coming">
           <span class="seal">禅</span>
@@ -80,6 +90,7 @@ watch(
     <footer class="foot">静观万物皆自得</footer>
 
     <ShopPanel :open="shopOpen" @close="shopOpen = false" />
+    <CollectionPanel :open="collectOpen" @close="collectOpen = false" />
   </div>
 </template>
 
