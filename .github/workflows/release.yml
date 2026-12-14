@@ -15,10 +15,10 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            build_cmd: npx electron-builder --win portable
+            build_cmd: npx electron-builder --win portable --publish never
             artifacts: release/*.exe
           - os: macos-latest
-            build_cmd: npx electron-builder --mac dmg --arm64 --x64
+            build_cmd: npx electron-builder --mac dmg --arm64 --x64 --publish never
             artifacts: release/*.dmg
     runs-on: ${{ matrix.os }}
     steps:
