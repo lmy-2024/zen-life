@@ -50,6 +50,11 @@ export function flushSync() {
   writeSaveSync(serialize())
 }
 
+export function toggleMute() {
+  state.settings.muted = !state.settings.muted
+  touch()
+}
+
 export function startSession() {
   state.session = {
     start: Date.now(),

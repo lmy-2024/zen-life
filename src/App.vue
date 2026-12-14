@@ -1,9 +1,50 @@
 <script setup>
-// 禅意生活 · 应用外壳：M1 骨架（HUD + 场景占位），M2 起填充主场景
-import { onMounted } from 'vue'
-import { state, init } from './game/store.js'
+// 禅意生活 · 应用外壳：场景路由 + HUD + 环境音接入
+import { ref, computed, watch, onMounted } from 'vue'
+import { state, init, toggleMute } from './game/store.js'
+import { startAudio, setMuted } from './game/audio.js'
+import Hud from './components/Hud.vue'
+import MainScene from './scenes/MainScene.vue'
+import SceneFrame from './components/SceneFrame.vue'
 
-onMounted(init)
+const scene = ref('main')
+
+const SUB = {
+  zen: { art: 'zenroom.png', title: '禅房' },
+  pond: { art: 'pond.png', title: '池塘' },
+  kitchen: { art: 'kitchen.png', title: '灶房' },
+  garden: { art: 'garden.png', title: '园圃' }
+}
+
+const sub = computed(() => SUB[scene.value])
+const subArt = computed(() => import.meta.env.BASE_URL + 'art/' + sub.value.art)
+
+function enter(key) {
+  scene.value = key
+}
+
+function back() {
+  scene.value = 'main'
+}
+
+onMounted(async () => {
+  await init()
+  setMuted(state.settings.muted)
+  // 浏览器自动播放策略：首次交互后启动环境音
+  window.addEventListener(
+    'pointerdown',
+    () => {
+      startAudio()
+      setMuted(state.settings.muted)
+    },
+    { once: true }
+  )
+})
+
+watch(
+  () => state.settings.muted,
+  (m) => setMuted(m)
+)
 </script>
 
 <template>
@@ -13,16 +54,16 @@ onMounted(init)
       <p class="subtitle">一方庭院 · 半日闲心</p>
     </header>
 
-    <div class="hud">
-      <span class="chip">禅意 {{ state.zen }}</span>
-      <span class="chip soft">{{ state.settings.muted ? '静音' : '有声' }}</span>
-    </div>
+    <Hud @toggle-mute="toggleMute" />
 
     <main class="stage">
-      <div class="placeholder">
-        <span class="placeholder-icon">🪷</span>
-        <p>庭院即将落成……</p>
-      </div>
+      <MainScene v-if="scene === 'main'" @enter="enter" />
+      <SceneFrame v-else :art="subArt" :title="sub.title" @back="back">
+        <div class="coming">
+          <span class="seal">禅</span>
+          <p>此景尚在营造之中</p>
+        </div>
+      </SceneFrame>
     </main>
 
     <footer class="foot">静观万物皆自得</footer>
@@ -34,7 +75,7 @@ onMounted(init)
   height: 100%;
   display: flex;
   flex-direction: column;
-  max-width: 960px;
+  max-width: 1100px;
   margin: 0 auto;
   padding: 16px;
   gap: 12px;
@@ -42,63 +83,42 @@ onMounted(init)
 
 .topbar {
   text-align: center;
-  padding: 12px 0 4px;
+  padding: 8px 0 0;
 }
 
 .title {
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 600;
   letter-spacing: 12px;
   text-indent: 12px;
 }
 
 .subtitle {
-  margin-top: 6px;
+  margin-top: 4px;
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: 12px;
   letter-spacing: 4px;
-}
-
-.hud {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-}
-
-.chip {
-  background: var(--moss);
-  color: #fff;
-  border-radius: 999px;
-  padding: 4px 16px;
-  font-size: 13px;
-  letter-spacing: 2px;
-}
-
-.chip.soft {
-  background: var(--paper-deep);
-  color: var(--ink-soft);
 }
 
 .stage {
   flex: 1;
-  background: var(--paper-deep);
+  position: relative;
+  min-height: 420px;
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.coming {
+  height: 100%;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 320px;
-}
-
-.placeholder {
-  text-align: center;
-  color: var(--ink-soft);
-}
-
-.placeholder-icon {
-  font-size: 48px;
-  display: block;
-  margin-bottom: 12px;
+  gap: 14px;
+  color: rgba(245, 241, 232, 0.95);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+  letter-spacing: 3px;
 }
 
 .foot {
@@ -106,6 +126,6 @@ onMounted(init)
   color: var(--ink-soft);
   font-size: 12px;
   letter-spacing: 3px;
-  padding-bottom: 8px;
+  padding-bottom: 4px;
 }
 </style>

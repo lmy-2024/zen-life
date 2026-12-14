@@ -39,3 +39,42 @@ button {
   background: none;
   color: inherit;
 }
+
+/* 昼夜罩层：叠加在场景背景之上 */
+.tint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  transition: background 1.5s;
+  z-index: 1;
+}
+
+.tint-dawn {
+  background: rgba(255, 190, 150, 0.18);
+}
+
+.tint-day {
+  background: rgba(255, 255, 255, 0);
+}
+
+.tint-dusk {
+  background: rgba(255, 140, 90, 0.22);
+}
+
+.tint-night {
+  background: rgba(24, 34, 64, 0.45);
+}
+
+/* 朱印占位符 */
+.seal {
+  display: inline-flex;
+  width: 56px;
+  height: 56px;
+  align-items: center;
+  justify-content: center;
+  background: #a63f2e;
+  color: #f5f1e8;
+  font-size: 30px;
+  border-radius: 8px;
+}
